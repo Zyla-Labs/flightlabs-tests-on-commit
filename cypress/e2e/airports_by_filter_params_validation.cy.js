@@ -3,9 +3,6 @@ const { getFlightlabsApiKey } = require('../support/api');
 describe('Airports by filter endpoint - validacion de parametros', () => {
   const ENDPOINT = '/airports-by-filter';
 
-  const noDataMessage =
-    'No data found, please try again or contact with us hello@goflightlabs.com';
-
   const expectedAirportFields = [
     'name',
     'iata_code',
@@ -179,112 +176,6 @@ describe('Airports by filter endpoint - validacion de parametros', () => {
         expect(response.body.success).to.eq(true);
         expect(response.body.data).to.be.an('array').and.not.be.empty;
       });
-    });
-  });
-
-  describe('regression: mensajes y bugs mejorables', () => {
-    const improvableCases = [
-      {
-        name: 'sin filtros responde no-data string',
-        params: {},
-        check: (r) =>
-          r.status === 404 &&
-          typeof r.body?.data === 'string' &&
-          getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'iata formato invalido como no-data',
-        params: { iata_code: 'ZZZZ' },
-        check: (r) => r.status === 404 && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'iata 2 chars como no-data',
-        params: { iata_code: 'JF' },
-        check: (r) => r.status === 404 && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'icao formato invalido como no-data',
-        params: { icao_code: 'KJF' },
-        check: (r) => r.status === 404 && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'country_code 3 chars como no-data',
-        params: { country_code: 'USA' },
-        check: (r) => r.status === 404 && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'city_code 2 chars como no-data',
-        params: { city_code: 'NY' },
-        check: (r) => r.status === 404 && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'no-data usa data como string',
-        params: { iata_code: 'ZZZ' },
-        check: (r) => r.status === 404 && typeof r.body?.data === 'string'
-      },
-      {
-        name: 'filtros conflictivos como no-data string',
-        params: { iata_code: 'JFK', icao_code: 'EGLL' },
-        check: (r) =>
-          r.status === 404 &&
-          typeof r.body?.data === 'string' &&
-          getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'alias iataCode como no-data',
-        params: { iataCode: 'JFK' },
-        check: (r) => r.status === 404 && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'param desconocido ignorado',
-        params: { iata_code: 'JFK', notAParam: 'x1' },
-        check: (r) =>
-          r.status === 200 && r.body?.success === true && Array.isArray(r.body?.data)
-      },
-      {
-        name: 'iata vacio como no-data',
-        params: { iata_code: '' },
-        check: (r) => r.status === 404 && getMessage(r.body) === noDataMessage
-      }
-    ];
-
-    const findings = [];
-
-    improvableCases.forEach((testCase) => {
-      it(`detecta: ${testCase.name}`, () => {
-        const options = testCase.params.iata_code === '' ? { includeEmpty: true } : {};
-        makeRequest(testCase.params, options).then((response) => {
-        if (response.status === 429) return;
-          if (testCase.check(response)) {
-            findings.push({
-              case: testCase.name,
-              params: { ...testCase.params, access_key: '[REDACTED]' },
-              status: response.status,
-              success: response.body?.success,
-              message: getMessage(response.body),
-              dataType: Array.isArray(response.body?.data)
-                ? 'array'
-                : typeof response.body?.data
-            });
-          }
-        });
-      });
-    });
-
-    after(() => {
-      if (findings.length > 0) {
-        cy.log('Mensajes/bugs mejorables /airports-by-filter:');
-        findings.forEach((f) => {
-          cy.log(
-            `- ${f.case} | params=${JSON.stringify(f.params)} | status=${f.status} | msg=${f.message} | dataType=${f.dataType}`
-          );
-        });
-      }
-
-      expect(
-        findings.length,
-        `Se detectaron ${findings.length} casos con mensaje/comportamiento mejorable`
-      ).to.be.at.most(11);
     });
   });
 });

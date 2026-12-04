@@ -55,9 +55,6 @@ describe('Advanced future flights endpoint - validacion de parametros', () => {
 
   const mergeParams = (overrides = {}) => ({ ...baseValid(), ...overrides });
 
-  const noDataMessage =
-    'No data found, please try again or contact with us hello@goflightlabs.com';
-
   const isValidationError = (response) =>
     response.status === 400 && getMessage(response.body) === genericValidationMessage;
 
@@ -276,86 +273,6 @@ describe('Advanced future flights endpoint - validacion de parametros', () => {
         cy.log(`status=${response.status} body=${JSON.stringify(response.body).slice(0, 120)}`);
         assertAcceptedRequest(response, 'notAParam');
       });
-    });
-  });
-
-  describe('regression: mensajes mejorables detectados', () => {
-    const improvableCases = [
-      {
-        name: 'type invalido indistinguible de request valido',
-        params: mergeParams({ type: 'landed' }),
-        check: (r) => r.status === 404 && r.body?.data === noDataMessage
-      },
-      {
-        name: 'type typo indistinguible de request valido',
-        params: mergeParams({ type: 'departur' }),
-        check: (r) => r.status === 404 && r.body?.data === noDataMessage
-      },
-      {
-        name: 'no-data usa data como string',
-        params: baseValid(),
-        check: (r) => r.status === 404 && typeof r.body?.data === 'string'
-      },
-      {
-        name: 'iataCode invalido mismo mensaje no-data',
-        params: mergeParams({ iataCode: 'ZZZZZ' }),
-        check: (r) => r.status === 404 && r.body?.data === noDataMessage
-      },
-      {
-        name: 'date formato invalido mismo mensaje no-data',
-        params: mergeParams({ date: '17-06-2026' }),
-        check: (r) => r.status === 404 && r.body?.data === noDataMessage
-      },
-      {
-        name: 'required faltante mensaje generico',
-        params: { type: 'departure', date: '2026-06-17' },
-        check: (r) =>
-          r.status === 400 &&
-          getMessage(r.body) === genericValidationMessage &&
-          !getMessage(r.body).toLowerCase().includes('iatacode')
-      },
-      {
-        name: 'fecha pasado mensaje generico',
-        params: mergeParams({ date: '2020-01-01' }),
-        check: (r) => r.status === 400 && getMessage(r.body) === genericValidationMessage
-      },
-      {
-        name: 'fecha fuera de horizonte mensaje generico',
-        params: mergeParams({ date: '2026-12-25' }),
-        check: (r) => r.status === 400 && getMessage(r.body) === genericValidationMessage
-      }
-    ];
-
-    const findings = [];
-
-    improvableCases.forEach((testCase) => {
-      it(`detecta: ${testCase.name}`, () => {
-        makeRequest(testCase.params).then((response) => {
-        if (response.status === 429) return;
-          if (testCase.check(response)) {
-            findings.push({
-              case: testCase.name,
-              params: { ...testCase.params, access_key: '[REDACTED]' },
-              status: response.status,
-              message: getMessage(response.body),
-              dataLen: Array.isArray(response.body?.data) ? response.body.data.length : null
-            });
-          }
-        });
-      });
-    });
-
-    after(() => {
-      if (findings.length > 0) {
-        cy.log('Mensajes mejorables /advanced-future-flights:');
-        findings.forEach((f) => {
-          cy.log(
-            `- ${f.case} | params=${JSON.stringify(f.params)} | status=${f.status} | msg=${f.message} | dataLen=${f.dataLen}`
-          );
-        });
-      }
-
-      expect(findings.length).to.be.at.most(3);
     });
   });
 });

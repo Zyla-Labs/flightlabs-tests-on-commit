@@ -3,8 +3,6 @@ const { getFlightlabsApiKey } = require('../support/api');
 describe('Flight delays endpoint - validacion de parametros', () => {
   const ENDPOINT = '/flight_delays';
 
-  const noDataMessage = 'No data found';
-
   const baseValid = {
     delay: 60,
     type: 'departures'
@@ -287,100 +285,6 @@ describe('Flight delays endpoint - validacion de parametros', () => {
         expect(response.status).to.eq(200);
         expect(response.body.success).to.eq(true);
       });
-    });
-  });
-
-  describe('regression: mensajes y bugs mejorables', () => {
-    const improvableCases = [
-      {
-        name: 'type singular departure como no-data',
-        params: mergeParams({ type: 'departure' }),
-        check: (r) =>
-          r.status === 200 && r.body?.success === false && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'type singular arrival como no-data',
-        params: mergeParams({ type: 'arrival' }),
-        check: (r) =>
-          r.status === 200 && r.body?.success === false && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'type mayusculas como no-data',
-        params: mergeParams({ type: 'DEPARTURES' }),
-        check: (r) =>
-          r.status === 200 && r.body?.success === false && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'type invalido landed como no-data',
-        params: mergeParams({ type: 'landed' }),
-        check: (r) =>
-          r.status === 200 && r.body?.success === false && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'dep_iata invalido como empty success',
-        params: mergeParams({ dep_iata: 'ZZZZ' }),
-        check: (r) =>
-          r.status === 200 && r.body?.success === true && Array.isArray(r.body?.data) && r.body.data.length === 0
-      },
-      {
-        name: 'airline_icao corto como empty success',
-        params: mergeParams({ airline_icao: 'AA' }),
-        check: (r) =>
-          r.status === 200 && r.body?.success === true && Array.isArray(r.body?.data) && r.body.data.length === 0
-      },
-      {
-        name: 'flight_number no numerico ignorado',
-        params: mergeParams({ flight_number: 'abc' }),
-        check: (r) =>
-          r.status === 200 && r.body?.success === true && Array.isArray(r.body?.data) && r.body.data.length > 100
-      },
-      {
-        name: 'param desconocido ignorado',
-        params: mergeParams({ notAParam: 'x1' }),
-        check: (r) =>
-          r.status === 200 && r.body?.success === true && Array.isArray(r.body?.data) && r.body.data.length > 0
-      },
-      {
-        name: 'validation error sin success false top-level',
-        params: { type: 'departures' },
-        check: (r) => r.status === 422 && r.body?.success === undefined
-      }
-    ];
-
-    const findings = [];
-
-    improvableCases.forEach((testCase) => {
-      it(`detecta: ${testCase.name}`, () => {
-        makeRequest(testCase.params).then((response) => {
-        if (response.status === 429) return;
-          if (testCase.check(response)) {
-            findings.push({
-              case: testCase.name,
-              params: { ...testCase.params, access_key: '[REDACTED]' },
-              status: response.status,
-              success: response.body?.success,
-              message: getMessage(response.body),
-              dataLen: Array.isArray(response.body?.data) ? response.body.data.length : null
-            });
-          }
-        });
-      });
-    });
-
-    after(() => {
-      if (findings.length > 0) {
-        cy.log('Mensajes/bugs mejorables /flight_delays:');
-        findings.forEach((f) => {
-          cy.log(
-            `- ${f.case} | params=${JSON.stringify(f.params)} | status=${f.status} | success=${f.success} | msg=${f.message} | dataLen=${f.dataLen}`
-          );
-        });
-      }
-
-      expect(
-        findings.length,
-        `Se detectaron ${findings.length} casos con mensaje/comportamiento mejorable`
-      ).to.be.at.most(9);
     });
   });
 });

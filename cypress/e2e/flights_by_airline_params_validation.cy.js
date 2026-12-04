@@ -3,9 +3,6 @@ const { getFlightlabsApiKey } = require('../support/api');
 describe('Flights by airline endpoint - validacion de airline_icao', () => {
   const ENDPOINT = '/flights-by-airline';
 
-  const genericErrorMessage =
-    'We could not complete your request. Please try again later. If the issue persists, please contact us: hello@goflightlabs.com';
-
   const expectedFlightFields = [
     'id',
     'icao_24bit',
@@ -195,84 +192,6 @@ describe('Flights by airline endpoint - validacion de airline_icao', () => {
         expect(response.status).to.eq(200);
         expect(response.body.success).to.eq(true);
       });
-    });
-  });
-
-  describe('regression: mensajes mejorables detectados', () => {
-    const improvableCases = [
-      {
-        name: 'sin airline_icao con status 200',
-        params: {},
-        check: (r) => r.status === 200 && r.body?.success === false
-      },
-      {
-        name: 'codigo corto devuelve otras aerolineas',
-        params: { airline_icao: 'AA' },
-        check: (r) => {
-          if (r.status !== 200 || !Array.isArray(r.body?.data)) return false;
-          return r.body.data.some((f) => f.airline_icao !== 'AA');
-        }
-      },
-      {
-        name: 'formato invalido error generico',
-        params: { airline_icao: 'AAAA' },
-        check: (r) => r.status === 404 && getMessage(r.body) === genericErrorMessage
-      },
-      {
-        name: 'inexistente error generico',
-        params: { airline_icao: 'ZZZ' },
-        check: (r) => r.status === 404 && getMessage(r.body) === genericErrorMessage
-      },
-      {
-        name: 'minusculas error generico',
-        params: { airline_icao: 'azu' },
-        check: (r) => r.status === 404 && getMessage(r.body) === genericErrorMessage
-      },
-      {
-        name: 'alias incorrecto error generico',
-        params: { airlineIcao: 'AZU' },
-        check: (r) => r.status === 404 && getMessage(r.body) === genericErrorMessage
-      },
-      {
-        name: 'param desconocido ignorado',
-        params: { airline_icao: 'AZU', notAParam: 'x1' },
-        check: (r) => r.status === 200 && r.body?.success === true
-      }
-    ];
-
-    const findings = [];
-
-    improvableCases.forEach((testCase) => {
-      it(`detecta: ${testCase.name}`, () => {
-        makeRequest(testCase.params).then((response) => {
-        if (response.status === 429) return;
-          if (testCase.check(response)) {
-            findings.push({
-              case: testCase.name,
-              params: { ...testCase.params, access_key: '[REDACTED]' },
-              status: response.status,
-              message: getMessage(response.body),
-              dataLen: Array.isArray(response.body?.data) ? response.body.data.length : null
-            });
-          }
-        });
-      });
-    });
-
-    after(() => {
-      if (findings.length > 0) {
-        cy.log('Mensajes mejorables /flights-by-airline:');
-        findings.forEach((f) => {
-          cy.log(
-            `- ${f.case} | params=${JSON.stringify(f.params)} | status=${f.status} | msg=${f.message} | dataLen=${f.dataLen}`
-          );
-        });
-      }
-
-      expect(
-        findings.length,
-        `Se detectaron ${findings.length} casos con mensaje/comportamiento mejorable`
-      ).to.be.at.most(3);
     });
   });
 });

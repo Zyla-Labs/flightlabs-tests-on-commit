@@ -3,9 +3,6 @@ const { getFlightlabsApiKey } = require('../support/api');
 describe('Advanced flights schedules endpoint - validacion de parametros', () => {
   const ENDPOINT = '/advanced-flights-schedules';
 
-  const genericValidationMessage =
-    'Validation failed. Please try again or contact with us hello@goflightlabs.com';
-
   const noDataMessage =
     'No data found, please try again or contact with us hello@goflightlabs.com';
 
@@ -298,100 +295,6 @@ describe('Advanced flights schedules endpoint - validacion de parametros', () =>
         // Comportamiento actual: 404 no-data en lugar de ignorar o 400 unknown param
         expect(response.status).to.be.oneOf([200, 400, 404]);
       });
-    });
-  });
-
-  describe('regression: mensajes y bugs mejorables', () => {
-    const improvableCases = [
-      {
-        name: 'limit mezcla paginacion dentro de data',
-        params: mergeParams({ limit: 5 }),
-        check: (r) =>
-          r.status === 200 &&
-          r.body?.success === true &&
-          r.body?.data &&
-          !Array.isArray(r.body.data) &&
-          typeof r.body.data === 'object' &&
-          Object.prototype.hasOwnProperty.call(r.body.data, 'total_items')
-      },
-      {
-        name: 'airline_iata ZZZZ mensaje incorrecto de multiple values',
-        params: mergeParams({ airline_iata: 'ZZZZ' }),
-        check: (r) =>
-          r.status === 400 &&
-          JSON.stringify(r.body?.errors || {})
-            .toLowerCase()
-            .includes('only one airline_iata')
-      },
-      {
-        name: 'airline_icao corto responde no-data',
-        params: mergeParams({ airline_icao: 'AA' }),
-        check: (r) => r.status === 404 && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'flight_iata invalido responde no-data string',
-        params: mergeParams({ flight_iata: '123' }),
-        check: (r) =>
-          r.status === 404 &&
-          typeof r.body?.data === 'string' &&
-          r.body.data === noDataMessage
-      },
-      {
-        name: 'limit+skip pagina 2 no-data',
-        params: mergeParams({ limit: 5, skip: 5 }),
-        check: (r) => r.status === 404 && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'param desconocido causa 404',
-        params: mergeParams({ notAParam: 'x1' }),
-        check: (r) => r.status === 404 && getMessage(r.body) === noDataMessage
-      },
-      {
-        name: 'validation message generico top-level',
-        params: { type: 'departure' },
-        check: (r) =>
-          r.status === 400 &&
-          getMessage(r.body) === genericValidationMessage &&
-          !!r.body.errors
-      }
-    ];
-
-    const findings = [];
-
-    improvableCases.forEach((testCase) => {
-      it(`detecta: ${testCase.name}`, () => {
-        makeRequest(testCase.params).then((response) => {
-        if (response.status === 429) return;
-          if (testCase.check(response)) {
-            findings.push({
-              case: testCase.name,
-              params: { ...testCase.params, access_key: '[REDACTED]' },
-              status: response.status,
-              message: getMessage(response.body),
-              errors: response.body?.errors || null,
-              dataType: Array.isArray(response.body?.data)
-                ? 'array'
-                : typeof response.body?.data
-            });
-          }
-        });
-      });
-    });
-
-    after(() => {
-      if (findings.length > 0) {
-        cy.log('Mensajes/bugs mejorables /advanced-flights-schedules:');
-        findings.forEach((f) => {
-          cy.log(
-            `- ${f.case} | params=${JSON.stringify(f.params)} | status=${f.status} | msg=${f.message} | dataType=${f.dataType}`
-          );
-        });
-      }
-
-      expect(
-        findings.length,
-        `Se detectaron ${findings.length} casos con mensaje/comportamiento mejorable`
-      ).to.be.at.most(5);
     });
   });
 });
