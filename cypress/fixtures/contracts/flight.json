@@ -1,0 +1,20 @@
+{
+  "root": {
+    "success": "boolean",
+    "data": "array"
+  },
+  "item": {
+    "DATE": "string",
+    "FROM": "string",
+    "TO": "string",
+    "AIRCRAFT": "string",
+    "FLIGHT TIME": "string",
+    "STD": "string",
+    "ATD": "string",
+    "STA": "string",
+    "STATUS": "string",
+    "delayed": "boolean|null",
+    "delay_minutes": "number|null",
+    "delay_basis": "string|null"
+  }
+}
