@@ -35,6 +35,9 @@ describe('Contrato de /advanced-flights-schedules', () => {
         assertMatchesContract(body, contract.root, 'root')
         body.data.slice(0, 20).forEach((flight, index) => {
           assertMatchesContract(flight, contract.item, `data[${index}]`)
+          if (flight.flight_iata === null) {
+            expect(flight.flight_icao, `data[${index}]: flight_iata es null`).to.be.a('string')
+          }
         })
       })
     })

@@ -5,9 +5,9 @@
     "data": "array"
   },
   "item": {
-    "airline_iata": "string",
+    "airline_iata": "string|null",
     "airline_icao": "string",
-    "flight_iata": "string",
+    "flight_iata": "string|null",
     "flight_icao": "string",
     "flight_number": "string",
     "dep_iata": "string",

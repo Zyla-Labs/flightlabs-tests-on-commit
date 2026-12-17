@@ -3,8 +3,6 @@ const { getFlightlabsApiKey } = require('../support/api');
 describe('Flight info by flight number endpoint - validacion de parametros', () => {
   const ENDPOINT = '/flight';
 
-  const noDataMessagePrefix = 'No data was found';
-
   const expectedFlightFields = [
     'DATE',
     'FROM',
@@ -56,7 +54,8 @@ describe('Flight info by flight number endpoint - validacion de parametros', () 
       { name: 'baseline LH811', params: { flight_number: 'LH811' } },
       { name: 'WN579', params: { flight_number: 'WN579' } },
       { name: 'AA100', params: { flight_number: 'AA100' } },
-      { name: 'minusculas lh811', params: { flight_number: 'lh811' } }
+      { name: 'minusculas lh811', params: { flight_number: 'lh811' } },
+      { name: 'con espacios LH 811', params: { flight_number: 'LH 811' } }
     ];
 
     validCases.forEach((testCase) => {
@@ -102,12 +101,6 @@ describe('Flight info by flight number endpoint - validacion de parametros', () 
         name: 'inexistente ZZ9999',
         params: { flight_number: 'ZZ9999' },
         issue: 'puede devolver 404 o 504'
-      },
-      {
-        name: 'con espacios LH 811',
-        params: { flight_number: 'LH 811' },
-        expectedStatus: 404,
-        expectedMsg: noDataMessagePrefix
       }
     ];
 
