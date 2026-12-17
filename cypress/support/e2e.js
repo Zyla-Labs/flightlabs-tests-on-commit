@@ -1,5 +1,9 @@
 // 120 requests por minuto: como mucho una cada 500 ms.
 const MIN_REQUEST_INTERVAL_MS = 60000 / 120;
+// 502 de gateway: 2 reintentos del request, no del test entero.
+const TRANSIENT_STATUS = 502;
+const MAX_TRANSIENT_RETRIES = 2;
+const TRANSIENT_RETRY_DELAY_MS = 1500;
 
 let nextRequestAt = 0;
 
@@ -45,37 +49,73 @@ const rememberRequest = (args) => {
   return entry;
 };
 
+const statusOf = (value) => {
+  if (!value) return null;
+  if (value.status != null) return value.status;
+  if (value.response && value.response.status != null) return value.response.status;
+  return null;
+};
+
 const trackResponse = (entry, result) =>
   Cypress.Promise.resolve(result).then(
     (response) => {
-      if (response && response.status != null) {
-        entry.line = `${entry.line} -> ${response.status}`;
-      }
+      const status = statusOf(response);
+      if (status != null) entry.line = `${entry.line} -> ${status}`;
       return response;
     },
     (error) => {
-      const status = error && (error.status || (error.response && error.response.status));
-      if (status) entry.line = `${entry.line} -> ${status}`;
+      const status = statusOf(error);
+      if (status != null) entry.line = `${entry.line} -> ${status}`;
       throw error;
     }
   );
 
-Cypress.Commands.overwrite('request', (originalFn, ...args) => {
+const scheduleSend = (send, extraDelayMs) => {
   const now = Date.now();
-  const startAt = Math.max(now, nextRequestAt);
+  const startAt = Math.max(now, nextRequestAt) + extraDelayMs;
   nextRequestAt = startAt + MIN_REQUEST_INTERVAL_MS;
   const waitMs = startAt - now;
 
-  const send = () => {
+  if (waitMs <= 0) return send();
+  return Cypress.Promise.delay(waitMs).then(send);
+};
+
+Cypress.Commands.overwrite('request', (originalFn, ...args) => {
+  const sendOnce = () => {
     const entry = rememberRequest(args);
     return trackResponse(entry, originalFn(...args));
   };
 
-  if (waitMs <= 0) {
-    return send();
-  }
+  const attempt = (tryIndex) => {
+    const extraDelayMs = tryIndex === 0 ? 0 : TRANSIENT_RETRY_DELAY_MS;
 
-  return Cypress.Promise.delay(waitMs).then(send);
+    return scheduleSend(sendOnce, extraDelayMs).then(
+      (response) => {
+        if (statusOf(response) !== TRANSIENT_STATUS || tryIndex >= MAX_TRANSIENT_RETRIES) {
+          return response;
+        }
+
+        Cypress.log({
+          name: 'retry',
+          message: `502, reintento ${tryIndex + 1}/${MAX_TRANSIENT_RETRIES}`
+        });
+        return attempt(tryIndex + 1);
+      },
+      (error) => {
+        if (statusOf(error) !== TRANSIENT_STATUS || tryIndex >= MAX_TRANSIENT_RETRIES) {
+          throw error;
+        }
+
+        Cypress.log({
+          name: 'retry',
+          message: `502, reintento ${tryIndex + 1}/${MAX_TRANSIENT_RETRIES}`
+        });
+        return attempt(tryIndex + 1);
+      }
+    );
+  };
+
+  return attempt(0);
 });
 
 afterEach(function () {
