@@ -11,6 +11,8 @@ module.exports = defineConfig({
       FLIGHTLABS_API_KEY: process.env.FLIGHTLABS_API_KEY
     },
     video: false,
+    // La captura muestra las URLs con la key y no se puede limpiar.
+    screenshotOnRunFailure: false,
     setupNodeEvents(on, config) {
       registerFailedRequestReport(on, config);
       return config;

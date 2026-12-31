@@ -65,7 +65,15 @@ jobs:
         continue-on-error: true
         env:
           FLIGHTLABS_API_KEY: ${{ secrets.FLIGHTLABS_API_KEY }}
-        run: npm run test:report
+        # bash activa pipefail: si Cypress falla, el paso falla aunque el filtro termine bien.
+        shell: bash
+        run: npm run test:report 2>&1 | node scripts/redact-stream.js
+
+      - name: Redact credentials from results
+        if: always()
+        env:
+          FLIGHTLABS_API_KEY: ${{ secrets.FLIGHTLABS_API_KEY }}
+        run: npm run report:redact
 
       - name: Merge Mochawesome reports
         if: always()
@@ -117,9 +125,17 @@ jobs:
           }
           EOF
 
+      # Última barrera: si queda una key en lo que se publica, el job falla y no hay deploy.
+      - name: Check report for credentials
+        id: credentials_check
+        if: always()
+        env:
+          FLIGHTLABS_API_KEY: ${{ secrets.FLIGHTLABS_API_KEY }}
+        run: npm run report:check
+
       - name: Deploy report to Vercel
         id: deploy
-        if: always()
+        if: always() && steps.credentials_check.outcome == 'success'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -188,12 +204,16 @@ jobs:
           SOURCE_REPO: ${{ github.event.client_payload.source_repository || github.repository }}
           SOURCE_BRANCH: ${{ github.event.client_payload.source_branch || github.ref_name }}
           REPORT_URL: ${{ steps.deploy.outputs.report_url }}
+          CHECK_OUTCOME: ${{ steps.credentials_check.outcome }}
         run: |
           if [ -z "$SLACK_WEBHOOK_URL" ]; then
             echo "SLACK_WEBHOOK_URL not set, skipping Slack notification."
             exit 0
           fi
 
+          if [ "$CHECK_OUTCOME" != "success" ]; then
+            REPORT_URL="not published, the credentials check did not pass"
+          fi
           if [ -z "$REPORT_URL" ]; then
             REPORT_URL="${{ secrets.VERCEL_REPORT_URL }}"
           fi

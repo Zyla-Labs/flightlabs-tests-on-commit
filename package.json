@@ -9,7 +9,10 @@
     "test:report": "cypress run --browser chrome --reporter mochawesome --reporter-options reportDir=cypress/results,overwrite=false,html=true,json=true --spec \"cypress/e2e/**/*.cy.js\"",
     "report:merge": "mochawesome-merge cypress/results/mochawesome*.json -o cypress/results/mochawesome-final.json",
     "report:html": "marge cypress/results/mochawesome-final.json -f index -o vercel-dist --inline",
-    "report:publish": "npm run report:merge && npm run report:html"
+    "report:redact": "node scripts/redact-report.js cypress/results cypress/screenshots cypress/videos",
+    "report:check": "node scripts/check-report.js vercel-dist",
+    "report:publish": "npm run report:redact && npm run report:merge && npm run report:html && npm run report:check",
+    "test:redact": "node --test test/*.test.js"
   },
   "devDependencies": {
     "cypress": "^15.21.2",
